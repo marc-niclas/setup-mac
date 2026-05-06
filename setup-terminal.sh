@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 #
-# VM Setup Script for Pal Gateway
+# Terminal Setup Script for macOS
 #
-# Run on a fresh Debian 12 VM after creation.
-# Installs base dependencies (Node.js, Bun, Fish, etc.) - NOT openclaw.
+# Run on a fresh Apple Silicon Mac to install terminal tools and shell config.
+# Installs Homebrew, Node.js, Bun, uv, Fish, Starship, Atuin, direnv, 1Password, Ghostty, Neovim, and LazyVim.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/pal-bot/pal-workspace/main/scripts/setup-vm.sh | bash
+#   ./setup-terminal.sh
 #
-# Or if repo is already cloned:
-#   ./scripts/setup-vm.sh
-#
-# After this, run ./scripts/install-openclaw.sh to install openclaw.
+# The script may prompt for sudo when adding Fish to `/etc/shells`
+# and setting Fish as the default shell.
 #
 
 set -euo pipefail
@@ -30,28 +28,42 @@ ACTUAL_USER="${SUDO_USER:-$USER}"
 ACTUAL_HOME=$(eval echo "~$ACTUAL_USER")
 
 # =============================================================================
-# Step 3: Homebrew
+# Step 1: Homebrew
 # =============================================================================
 
 echo -e "${YELLOW}→ Installing Homebrew...${NC}"
 NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# Add Homebrew to bash
-echo >>"$ACTUAL_HOME/.bashrc"
-echo 'eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"' >>"$ACTUAL_HOME/.bashrc"
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+# Apple Silicon Homebrew location
+BREW_BIN="/opt/homebrew/bin/brew"
+
+if [ ! -x "$BREW_BIN" ]; then
+  echo -e "${RED}✗ Homebrew was installed, but brew was not found in the expected macOS locations${NC}"
+  exit 1
+fi
+
+# Add Homebrew to common macOS shell startup files
+for shell_rc in "$ACTUAL_HOME/.zprofile" "$ACTUAL_HOME/.bash_profile"; do
+  touch "$shell_rc"
+  if ! grep -Fq "eval \"\$($BREW_BIN shellenv)\"" "$shell_rc"; then
+    echo "eval \"\$($BREW_BIN shellenv)\"" >>"$shell_rc"
+  fi
+done
+
+eval "$("$BREW_BIN" shellenv)"
 echo -e "${GREEN}✓ Homebrew installed${NC}"
 
 # =============================================================================
-# Step 4: Node.js, Bun, and CLI tools
+# Step 2: Node.js and CLI tools
 # =============================================================================
 
 echo -e "${YELLOW}→ Installing Node.js and CLI tools...${NC}"
-brew install node gh fish starship bat neovim
+brew install node gh fish starship bat neovim atuin uv direnv 1password-cli
+brew install --cask 1password ghostty
 echo -e "${GREEN}✓ Node.js and CLI tools installed${NC}"
 
 # =============================================================================
-# Step 5: LazyVim
+# Step 3: LazyVim
 # =============================================================================
 
 echo -e "${YELLOW}→ Installing LazyVim starter config...${NC}"
@@ -61,7 +73,7 @@ rm -rf "$ACTUAL_HOME/.config/nvim/.git"
 echo -e "${GREEN}✓ LazyVim starter installed${NC}"
 
 # =============================================================================
-# Step 6: Bun
+# Step 4: Bun
 # =============================================================================
 
 echo -e "${YELLOW}→ Installing Bun...${NC}"
@@ -69,7 +81,7 @@ curl -fsSL https://bun.sh/install | bash
 echo -e "${GREEN}✓ Bun installed${NC}"
 
 # =============================================================================
-# Step 7: Configure Fish shell
+# Step 5: Configure Fish shell
 # =============================================================================
 
 echo -e "${YELLOW}→ Configuring Fish shell...${NC}"
@@ -78,27 +90,85 @@ echo -e "${YELLOW}→ Configuring Fish shell...${NC}"
 mkdir -p "$ACTUAL_HOME/.config/fish"
 cat >"$ACTUAL_HOME/.config/fish/config.fish" <<'EOF'
 # Homebrew
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv fish)"
-
-# Bun
-set -x BUN_INSTALL "$HOME/.bun"
-fish_add_path "$BUN_INSTALL/bin"
+if test -x /opt/homebrew/bin/brew
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+end
 
 # Starship prompt
 starship init fish | source
+
+# Atuin shell history
+atuin init fish | source
+
+# 1Password CLI completions
+op completion fish | source
+
+# direnv
+direnv hook fish | source
+
 fish_vi_key_bindings
 alias la="ls -al"
 alias vim="nvim"
+alias ga="git add ."
+alias gpm="git pull origin main"
+alias gci="git commit"
+alias gcob="git checkout -b"
+alias gco="git checkout"
+alias gcom="git checkout main"
+alias gpo="git push origin"
+alias gplo="git pull origin"
+alias gst="git status"
+alias gstash="git stash"
+alias gbr="git branch"
+alias gmm="git merge main"
+alias gbm="git rebase main"
+
+set --export VISUAL vim
+
+function __check_rvm --on-variable PWD --description 'Activate venv if any'
+    if ls | grep venv >/dev/null
+        echo activate venv
+        source venv/bin/activate.fish
+    end
+
+    if ls -a | grep .venv >/dev/null
+        echo activate venv
+        source .venv/bin/activate.fish
+    end
+end
+
+# Bun
+set --export BUN_INSTALL "$HOME/.bun"
+set --export PATH $BUN_INSTALL/bin $PATH
 EOF
 
 echo -e "${GREEN}✓ Fish configured${NC}"
 
+# Configure Ghostty
+mkdir -p "$ACTUAL_HOME/.config/ghostty"
+cat >"$ACTUAL_HOME/.config/ghostty/config" <<'EOF'
+shell-integration = fish
+cursor-style = block
+command = /opt/homebrew/bin/fish --login --interactive
+font-size = 13
+shell-integration-features = no-cursor
+window-height = 36
+window-width = 110
+EOF
+
+echo -e "${GREEN}✓ Ghostty configured${NC}"
+
 # =============================================================================
-# Step 8: Set Fish as default shell
+# Step 6: Set Fish as default shell
 # =============================================================================
 
 echo -e "${YELLOW}→ Setting Fish as default shell...${NC}"
-FISH_PATH="/home/linuxbrew/.linuxbrew/bin/fish"
+FISH_PATH="$(command -v fish)"
+
+if [ -z "$FISH_PATH" ]; then
+  echo -e "${RED}✗ Fish was installed, but the fish binary was not found${NC}"
+  exit 1
+fi
 
 # Add fish to /etc/shells if not already there
 if ! grep -q "$FISH_PATH" /etc/shells; then
@@ -119,4 +189,9 @@ fish -c "fish_config theme choose ayu" 2>/dev/null || true
 echo ""
 echo -e "${GREEN}✅ Mac base setup complete!${NC}"
 echo ""
-echo -e "${YELLOW}Note: Run 'fish_config theme choose ayu' if theme wasn't set${NC}"
+echo -e "${YELLOW}Next steps:${NC}"
+echo "  1. Run 'fish_config theme choose ayu' if the Fish theme was not set automatically."
+echo "  2. Run 'atuin register -u <username> -e <email>' or 'atuin login -u <username>' to sync shell history."
+echo "  3. Open 1Password, sign in, enable CLI integration in Settings > Developer, then run 'op signin'."
+echo "  4. Open Ghostty from Applications and make it your default terminal if you want to use it daily."
+echo "  5. Add 'working-directory = /path/to/your/projects' to ~/.config/ghostty/config."
