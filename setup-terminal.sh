@@ -8,7 +8,8 @@
 # Usage:
 #   ./setup-terminal.sh
 #
-# The script may prompt for sudo when adding Fish to `/etc/shells`
+# The script requires sudo on macOS for the initial Homebrew install,
+# and may prompt again when adding Fish to `/etc/shells`
 # and setting Fish as the default shell.
 #
 
@@ -32,7 +33,9 @@ ACTUAL_HOME=$(eval echo "~$ACTUAL_USER")
 # =============================================================================
 
 echo -e "${YELLOW}→ Installing Homebrew...${NC}"
-NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+echo -e "${YELLOW}  Homebrew needs administrator access on macOS. You may be prompted for your password.${NC}"
+sudo -v
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # Apple Silicon Homebrew location
 BREW_BIN="/opt/homebrew/bin/brew"
