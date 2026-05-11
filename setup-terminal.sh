@@ -3,7 +3,7 @@
 # Terminal Setup Script for macOS
 #
 # Run on a fresh Apple Silicon Mac to install terminal tools and shell config.
-# Installs Homebrew, Node.js, Bun, uv, Fish, Starship, Atuin, direnv, 1Password, Ghostty, Neovim, and LazyVim.
+# Installs Homebrew, Node.js, Bun, uv, Fish, Starship, Atuin, direnv, 1Password, Docker, Ghostty, Neovim, and LazyVim.
 #
 # Usage:
 #   ./setup-terminal.sh
@@ -59,7 +59,7 @@ echo -e "${GREEN}✓ Homebrew installed${NC}"
 
 echo -e "${YELLOW}→ Installing Node.js and CLI tools...${NC}"
 brew install node gh fish starship bat neovim atuin uv direnv 1password-cli
-brew install --cask 1password ghostty
+brew install --cask 1password docker ghostty
 echo -e "${GREEN}✓ Node.js and CLI tools installed${NC}"
 
 # =============================================================================
@@ -193,5 +193,6 @@ echo -e "${YELLOW}Next steps:${NC}"
 echo "  1. Run 'fish_config theme choose ayu' if the Fish theme was not set automatically."
 echo "  2. Run 'atuin register -u <username> -e <email>' or 'atuin login -u <username>' to sync shell history."
 echo "  3. Open 1Password, sign in, enable CLI integration in Settings > Developer, then run 'op signin'."
-echo "  4. Open Ghostty from Applications and make it your default terminal if you want to use it daily."
-echo "  5. Add 'working-directory = /path/to/your/projects' to ~/.config/ghostty/config."
+echo "  4. Open Docker Desktop from Applications, accept the license, and let it finish first-run setup."
+echo "  5. Open Ghostty from Applications and make it your default terminal if you want to use it daily."
+echo "  6. Add 'working-directory = /path/to/your/projects' to ~/.config/ghostty/config."
